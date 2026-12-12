@@ -101,3 +101,41 @@ Twelve mazes stacked in the sky, each split into disconnected regions linked onl
 Twelve mazes stacked in the sky: travel between layers through the fourth dimension and find the one true exit.
 
 > 注意：Modrinth 的 **Summary** 上限 256 字符；超出会报 `Field summary failed validation with error: length`。完整玩法/安装说明放 **Description 正文**（用本文件上面的「完整简介」/「Full description」）。
+---
+
+## English — structured version（与中文「完整简介」逐段对应）
+
+**Maze4D — A Four-Dimensional Slice Maze**
+
+An ordinary maze only has forward, back, left and right. This one also has a fourth dimension: twelve maze layers are stacked vertically in the sky, and each layer is divided into several disconnected regions. You cannot walk from one region to another — the only passage is a floating, rotating tesseract: an anchor.
+
+**How to play**
+
+- After the maze is generated, walk into the centre of the platform and stand on the tesseract;
+- Press `R` to enter the 4D view, then rotate your view to preview slices of other layers;
+- Walk out of any corridor to commit the teleport — you land on the layer you just selected;
+- Look straight ahead and pause for 1.5 s to clear the selection, or press `R` again to cancel and return.
+
+**Progression**
+
+The anchors of every region on all twelve layers form a progression tree: your spawn region is the root, and the real exit sits in the deepest leaf. Gold blocks come in three kinds — the exit gold block, the “stations” along the progression path, and randomly rolled treasure — each accompanied by a chest filled with enchanted golden apples. The guide book contains twelve fog-of-war map pages (only cells you have seen are revealed), and the progress compass always points at your current target: the gold block in this layer, or the anchor that teleports you to the target region.
+
+**Modes and sizes**
+
+- Easy mode: fog map and assist UI enabled by default;
+- Hard mode: no map; pressing `H` to enable the assist UI permanently flags you as a cheater;
+- Platform sizes range from 2×2 to 7×7 chunks (34, 46, 64, 82, 94, 112 blocks): the larger the platform, the more regions and the more treasure.
+
+**Obtaining the book**
+
+- Take the Guide Book directly from the “Maze4D” tab in the creative inventory;
+- Craft it in survival: dirt or grass block on top, end stone on the left, book in the centre, netherrack at the bottom;
+- Or run `/maze4d book`.
+
+**Installation**
+
+Minecraft 1.21.11 + Fabric Loader ≥ 0.20.1 + Fabric API. Drop the jar into `mods/`. Designed for single player; multiplayer has not been specifically tested.
+
+**License**
+
+CC0 1.0 — free to use and modify.

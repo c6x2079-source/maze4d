@@ -1,0 +1,8 @@
+{
+	"variants": {
+		"corner=0": { "model": "maze4d:block/warp_anchor_c0" },
+		"corner=1": { "model": "maze4d:block/warp_anchor_c1" },
+		"corner=2": { "model": "maze4d:block/warp_anchor_c2" },
+		"corner=3": { "model": "maze4d:block/warp_anchor_c3" }
+	}
+}

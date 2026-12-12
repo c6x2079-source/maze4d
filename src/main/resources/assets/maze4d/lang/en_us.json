@@ -1,0 +1,8 @@
+{
+	"key.maze4d.select": "Toggle 4D View",
+	"key.maze4d.hud": "Toggle Assist UI (cheat flag in hard mode)",
+	"key.categories.maze4d.selection": "Maze4D",
+	"item.maze4d.guide_book": "Maze4D Guide Book",
+	"block.maze4d.warp_anchor": "Warp Anchor",
+	"item.maze4d.path_compass": "Progress Compass"
+}

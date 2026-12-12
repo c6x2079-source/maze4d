@@ -1,0 +1,34 @@
+{
+	"schemaVersion": 1,
+	"id": "maze4d",
+	"version": "${version}",
+	"name": "Maze4D",
+	"description": "4D 切片迷宫：12 层迷宫悬浮于天空，在路口转动视角选择切片，走进楔形即跳转至另一层迷宫。",
+	"authors": [
+		"H4"
+	],
+	"contact": {},
+	"license": "CC0-1.0",
+	"icon": "assets/maze4d/icon.png",
+	"environment": "*",
+	"mixins": [
+		{
+			"config": "maze4d.client.mixins.json",
+			"environment": "client"
+		}
+	],
+	"entrypoints": {
+		"main": [
+			"com.h4.maze4d.Maze4DMod"
+		],
+		"client": [
+			"com.h4.maze4d.client.Maze4DClient"
+		]
+	},
+	"depends": {
+		"fabricloader": ">=0.20.1",
+		"minecraft": "~1.21.11",
+		"java": ">=21",
+		"fabric-api": "*"
+	}
+}

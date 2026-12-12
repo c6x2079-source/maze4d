@@ -1,0 +1,9 @@
+{
+	"parent": "block/cube_bottom_top",
+	"textures": {
+		"top": "maze4d:block/warp_anchor_top_c2",
+		"side": "maze4d:block/warp_anchor_side",
+		"bottom": "maze4d:block/warp_anchor_side",
+		"particle": "maze4d:block/warp_anchor_side"
+	}
+}

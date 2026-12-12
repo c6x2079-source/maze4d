@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "D": "minecraft:grass_block",
+    "N": "minecraft:netherrack",
+    "E": "minecraft:end_stone",
+    "B": "minecraft:book"
+  },
+  "pattern": [
+    " D ",
+    "EB ",
+    " N "
+  ],
+  "result": {
+    "count": 1,
+    "id": "maze4d:guide_book"
+  }
+}

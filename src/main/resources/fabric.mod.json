@@ -7,7 +7,11 @@
 	"authors": [
 		"H4"
 	],
-	"contact": {},
+	"contact": {
+		"homepage": "https://github.com/c6x2079-source/maze4d",
+		"sources": "https://github.com/c6x2079-source/maze4d",
+		"issues": "https://github.com/c6x2079-source/maze4d/issues"
+	},
 	"license": "CC0-1.0",
 	"icon": "assets/maze4d/icon.png",
 	"environment": "*",

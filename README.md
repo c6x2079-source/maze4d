@@ -1,5 +1,7 @@
 # Maze4D · 四维切片迷宫
 
+源码与下载：[github.com/c6x2079-source/maze4d](https://github.com/c6x2079-source/maze4d)
+
 > 12 层迷宫悬浮在天空，站在旋转的超立方体上按下 R 进入四维视角，转动视角预览其它层的「切片」，走出走廊即传送到那一层。
 
 ![4×4 迷宫平台](docs/screenshots/maze-4x4.jpg)

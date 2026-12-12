@@ -86,3 +86,18 @@ CC0 1.0 — free to use and modify.
 
 ## 标签 / Tags
 `adventure` `game-mechanics` `fabric` `1.21.11` `maze` `puzzle` `4d` `worldgen`
+
+---
+
+## Modrinth Summary 专用（已验证字符数，≤256）
+
+**中文（121 字符）**
+Maze4D 把「第四维」做成玩法：12 层迷宫悬浮在天空，每层切成若干互不连通的区域，只能靠悬浮的旋转超立方体（锚点）传送。站上锚点按 R 进入四维视角，转动视角预览其它层的切片，走出走廊即传送。沿进度站一路推进，踩到真正的出口金块即通关。
+
+**English（221 characters）**
+Twelve mazes stacked in the sky, each split into disconnected regions linked only by rotating tesseract anchors. Press R, rotate to preview a layer, walk out to teleport, and follow the progress stations to the real exit.
+
+**English short（111 characters）**
+Twelve mazes stacked in the sky: travel between layers through the fourth dimension and find the one true exit.
+
+> 注意：Modrinth 的 **Summary** 上限 256 字符；超出会报 `Field summary failed validation with error: length`。完整玩法/安装说明放 **Description 正文**（用本文件上面的「完整简介」/「Full description」）。

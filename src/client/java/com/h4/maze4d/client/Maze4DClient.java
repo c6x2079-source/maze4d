@@ -1,15 +1,14 @@
 package com.h4.maze4d.client;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import com.h4.maze4d.compat.ClientGlue;
+import com.h4.maze4d.compat.KeyTypeCompat;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
-import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
-import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents;
+import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.Identifier;
-import org.lwjgl.glfw.GLFW;
 
 /**
  * 客户端入口：注册「四维视角」键位（默认 R）。
@@ -73,10 +72,10 @@ public class Maze4DClient implements ClientModInitializer {
 			MazeBookScreen.open();
 		};
 
-		selectKey = KeyBindingHelper.registerKeyBinding(new KeyMapping(
+		selectKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
 				"key.maze4d.select",
-				InputConstants.Type.KEYSYM,
-				GLFW.GLFW_KEY_R,
+				KeyTypeCompat.keyType(),
+				InputConstants.KEY_R,
 				CATEGORY
 		));
 
@@ -87,16 +86,19 @@ public class Maze4DClient implements ClientModInitializer {
 		});
 
 		// B 档幽灵预览 · 第一版：HUD 四维罗盘（含目标层小地图，测试期保留）
-		HudRenderCallback.EVENT.register((gui, tickCounter) -> Maze4DHud.render(gui));
+		// 26.1 起 HudRenderCallback 移除，改挂 HudElementRegistry（HudElement#extractRenderState）
+		// 各版本 HudElement 参数个数不同，经 ClientGlue 归一
+		ClientGlue.registerHud(Identifier.fromNamespaceAndPath("maze4d", "compass"), Maze4DHud::render);
 
 		// B 档幽灵渲染 · 世界内版（正式版体验）：目标层三维幽灵墙 + 12 楔形地扇 + 落点光柱
-		WorldRenderEvents.BEFORE_TRANSLUCENT.register(MazeGhostRenderer::render);
+		// 26.1 起 WorldRenderEvents 移除，改挂 LevelRenderEvents.BEFORE_GIZMOS；上下文类型各版本不同，经 ClientGlue 归一
+		ClientGlue.registerGizmos(MazeGhostRenderer::render);
 
 		// HUD 辅助开关改为服务端命令（困难模式下打开会记作弊标记）
-		hudKey = KeyBindingHelper.registerKeyBinding(new KeyMapping(
+		hudKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
 				"key.maze4d.hud",
-				InputConstants.Type.KEYSYM,
-				GLFW.GLFW_KEY_H,
+				KeyTypeCompat.keyType(),
+				InputConstants.KEY_H,
 				CATEGORY
 		));
 		ClientTickEvents.END_CLIENT_TICK.register(client -> {

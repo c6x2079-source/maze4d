@@ -139,9 +139,9 @@ public final class SelectionManager {
 		Anchor oa = session.layer(sel.originLayer).anchors().get(sel.originAnchor);
 		float snapped = snapToOpen(sel.originYaw, oa.openMask());
 		teleportTo(player, level, session.minX + oa.x() + 1.0, session.platformY + 1.0, session.minZ + oa.z() + 1.0, snapped);
-		player.displayClientMessage(Component.literal(
+		player.sendOverlayMessage(Component.literal(
 				"已取消：回到第 %d 层".formatted(sel.originLayer + 1)
-		).withStyle(ChatFormatting.GRAY), true);
+		).withStyle(ChatFormatting.GRAY));
 	}
 
 	public static void disarm(UUID playerId) {
@@ -183,9 +183,9 @@ public final class SelectionManager {
 						sel.latchZone = -3;
 						sel.cardinalDwell = 0;
 						publish(player, sel);
-						player.displayClientMessage(Component.literal(
+						player.sendOverlayMessage(Component.literal(
 								"选择已清除：现在走出将留在第 %d 层".formatted(session.currentLayer + 1)
-						).withStyle(ChatFormatting.GREEN), true);
+						).withStyle(ChatFormatting.GREEN));
 					}
 				} else {
 					sel.cardinalDwell = 0;
@@ -210,13 +210,13 @@ public final class SelectionManager {
 			if (sel.lastBarKey != barKey) {
 				sel.lastBarKey = barKey;
 				if (sel.latch == null) {
-					player.displayClientMessage(Component.literal(
+					player.sendOverlayMessage(Component.literal(
 							"⟨4D⟩ 未选择：转动挑选楔形；现在走出 = 留在第 %d 层".formatted(session.currentLayer + 1)
-					).withStyle(ChatFormatting.GREEN), true);
+					).withStyle(ChatFormatting.GREEN));
 				} else {
-					player.displayClientMessage(Component.literal(
+					player.sendOverlayMessage(Component.literal(
 							"前进或后退，保持视角不要转动。"
-					).withStyle(ChatFormatting.AQUA), true);
+					).withStyle(ChatFormatting.AQUA));
 				}
 			}
 		}
@@ -228,6 +228,7 @@ public final class SelectionManager {
 		ServerLevel level = player.level();
 		if (t.layer() != sel.previewLayer) {
 			sweepEntities(level, session);
+			// 地板恒为海晶灯、永不改变，换层只处理墙与金块宝箱
 			PlatformBuilder.swapLayer(level, session, session.layer(sel.previewLayer), session.layer(t.layer()));
 		}
 		sel.previewLayer = t.layer();
@@ -250,9 +251,9 @@ public final class SelectionManager {
 			Anchor ca = session.layer(session.currentLayer).anchors().get(sel.anchorIndex);
 			teleportTo(player, level, player.getX(), player.getY(), player.getZ(),
 					snapToOpen(normalizeYaw(player.getYRot()), ca.openMask()));
-			player.displayClientMessage(Component.literal(
+			player.sendOverlayMessage(Component.literal(
 					"留在第 %d 层".formatted(session.currentLayer + 1)
-			).withStyle(ChatFormatting.GRAY), true);
+			).withStyle(ChatFormatting.GRAY));
 			return;
 		}
 		MazeLayer destLayer = session.layer(dest.layer());
@@ -262,6 +263,7 @@ public final class SelectionManager {
 			sweepEntities(level, session);
 			PlatformBuilder.swapLayer(level, session, session.layer(sel.previewLayer), destLayer);
 		}
+		// 确立到的正好是当前预览层时无需任何动作：墙已经是该层，地板恒为海晶灯
 		if (dest.layer() != session.currentLayer) {
 			session.currentLayer = dest.layer();
 			session.visitedLayers.add(dest.layer());
@@ -272,17 +274,17 @@ public final class SelectionManager {
 		teleportTo(player, level, session.minX + ta.x() + 1.0, session.platformY + 1.0,
 				session.minZ + ta.z() + 1.0, snapped);
 		if (dest.layer() == sel.originLayer && dest.anchorIndex() == sel.originAnchor) {
-			player.displayClientMessage(Component.literal(
+			player.sendOverlayMessage(Component.literal(
 					"留在第 %d 层".formatted(dest.layer() + 1)
-			).withStyle(ChatFormatting.GRAY), true);
+			).withStyle(ChatFormatting.GRAY));
 		} else if (dest.layer() == sel.originLayer) {
-			player.displayClientMessage(Component.literal(
+			player.sendOverlayMessage(Component.literal(
 					"确立：本层捷径 → 锚点 %d".formatted(dest.anchorIndex() + 1)
-			).withStyle(ChatFormatting.GREEN), true);
+			).withStyle(ChatFormatting.GREEN));
 		} else {
-			player.displayClientMessage(Component.literal(
+			player.sendOverlayMessage(Component.literal(
 					"确立：已进入第 %d 层（%s）".formatted(dest.layer() + 1, PlatformBuilder.wallName(dest.layer()))
-			).withStyle(ChatFormatting.LIGHT_PURPLE), true);
+			).withStyle(ChatFormatting.LIGHT_PURPLE));
 		}
 		Maze4DMod.LOGGER.info("4D 确立：原第{}层锚{} → 第{}层锚{}",
 				sel.originLayer + 1, sel.originAnchor + 1, dest.layer() + 1, dest.anchorIndex() + 1);

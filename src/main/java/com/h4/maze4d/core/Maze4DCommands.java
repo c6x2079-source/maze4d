@@ -1,11 +1,11 @@
 package com.h4.maze4d.core;
 
 import com.h4.maze4d.Maze4DMod;
+import com.h4.maze4d.compat.Args;
+import com.h4.maze4d.compat.InventoryCompat;
 import com.h4.maze4d.gen.MazeGen;
 import com.h4.maze4d.gen.MazeLayer;
 import com.mojang.brigadier.CommandDispatcher;
-import com.mojang.brigadier.arguments.IntegerArgumentType;
-import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
@@ -55,15 +55,15 @@ public final class Maze4DCommands {
 				.then(Commands.literal("book").executes(ctx -> giveBook(ctx.getSource())))
 				.then(Commands.literal("generate")
 						.executes(ctx -> wrap(ctx.getSource(), p -> actGenerate(p, MazeSession.Mode.EASY, 2)))
-						.then(Commands.argument("mode", StringArgumentType.word())
+						.then(Commands.argument("mode", Args.word())
 								.executes(ctx -> {
-									MazeSession.Mode m = parseMode(StringArgumentType.getString(ctx, "mode"));
+									MazeSession.Mode m = parseMode(Args.getString(ctx, "mode"));
 									return wrap(ctx.getSource(), p -> actGenerate(p, m, 2));
 								})
-								.then(Commands.argument("chunks", IntegerArgumentType.integer(2, 7))
+								.then(Commands.argument("chunks", Args.integer(2, 7))
 										.executes(ctx -> {
-											MazeSession.Mode m = parseMode(StringArgumentType.getString(ctx, "mode"));
-											int c = IntegerArgumentType.getInteger(ctx, "chunks");
+											MazeSession.Mode m = parseMode(Args.getString(ctx, "mode"));
+											int c = Args.getInteger(ctx, "chunks");
 											return wrap(ctx.getSource(), p -> actGenerate(p, m, c));
 										}))))
 				.then(Commands.literal("enter").executes(ctx -> wrap(ctx.getSource(), Maze4DCommands::actEnter)))
@@ -74,9 +74,9 @@ public final class Maze4DCommands {
 				.then(Commands.literal("assist").executes(ctx -> wrap(ctx.getSource(), Maze4DCommands::actAssist)))
 				.then(Commands.literal("analyze").executes(ctx -> wrap(ctx.getSource(), Maze4DCommands::actAnalyze)))
 				.then(Commands.literal("goto")
-						.then(Commands.argument("layer", IntegerArgumentType.integer(1, MazeSession.LAYER_COUNT))
+						.then(Commands.argument("layer", Args.integer(1, MazeSession.LAYER_COUNT))
 								.executes(ctx -> {
-									int l = IntegerArgumentType.getInteger(ctx, "layer");
+									int l = Args.getInteger(ctx, "layer");
 									return wrap(ctx.getSource(), p -> actGoto(p, l));
 								}))));
 	}
@@ -96,7 +96,8 @@ public final class Maze4DCommands {
 
 	private static int giveBook(CommandSourceStack source) throws CommandSyntaxException {
 		ServerPlayer player = source.getPlayerOrException();
-		player.getInventory().placeItemBackInInventory(new ItemStack(com.h4.maze4d.GuideBookItem.GUIDE_BOOK));
+		InventoryCompat.placeBack(player.getInventory(),
+				new ItemStack(com.h4.maze4d.GuideBookItem.GUIDE_BOOK));
 		player.sendSystemMessage(Component.literal("已获得《四维迷宫图鉴》：右键打开操作界面（旧版成书请丢弃）").withStyle(ChatFormatting.LIGHT_PURPLE));
 		return 1;
 	}
@@ -183,7 +184,8 @@ public final class Maze4DCommands {
 		player.teleportTo(level, x, session.platformY + 1.0, z, java.util.Set.of(), 0f, 0f, false);
 		boolean hasCompass = player.getInventory().contains(new ItemStack(com.h4.maze4d.PathCompassItem.COMPASS));
 		if (!hasCompass) {
-			player.getInventory().placeItemBackInInventory(new ItemStack(com.h4.maze4d.PathCompassItem.COMPASS));
+			InventoryCompat.placeBack(player.getInventory(),
+					new ItemStack(com.h4.maze4d.PathCompassItem.COMPASS));
 		}
 		player.sendSystemMessage(Component.literal(
 				"已传送至第 %d 层中央基座（%s墙）。站在海晶灯上按 R：转动预览 12 层，走出路口确立"

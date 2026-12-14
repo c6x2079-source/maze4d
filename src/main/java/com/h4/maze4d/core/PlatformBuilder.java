@@ -1,6 +1,7 @@
 package com.h4.maze4d.core;
 
 import com.h4.maze4d.Maze4DMod;
+import com.h4.maze4d.compat.BlocksCompat;
 import com.h4.maze4d.gen.Anchor;
 import com.h4.maze4d.gen.MazeLayer;
 import net.minecraft.core.BlockPos;
@@ -51,7 +52,7 @@ public final class PlatformBuilder {
 			Blocks.POLISHED_BLACKSTONE_BRICKS, // 第 9 层：磨制黑石砖
 			Blocks.PURPUR_BLOCK,             // 第 10 层：紫珀
 			Blocks.MUD_BRICKS,               // 第 11 层：泥砖
-			Blocks.OXIDIZED_CUT_COPPER,      // 第 12 层：氧化铜
+			BlocksCompat.oxidizedCutCopper(), // 第 12 层：氧化铜（26.2 起 API 变了，见兼容层）
 	};
 
 	/** 层墙体材质中文名（用于提示信息） */
@@ -124,10 +125,13 @@ public final class PlatformBuilder {
 		BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
 		Block wall = wallBlock(layer.layerIndex());
 
-		// 地板：全部墙材质（玻璃退役：透光有渲染 bug 且泄布局）
+		// 地板：整片海晶灯（亮度 15）。
+		// 一来平台悬在天空、夜里也是亮的，不会刷怪；二来地板恒定不变，
+		// 换层时完全不用再碰它（原本每次换层要重刷 size² 格地板，是最大的一笔写入），
+		// 三来整片高亮地板也让迷宫内部看得更清楚。层色提示交给 3 格高的墙承担。
 		for (int x = 0; x < size; x++) {
 			for (int z = 0; z < size; z++) {
-				level.setBlock(pos.set(minX + x, y, minZ + z), wall.defaultBlockState(), Block.UPDATE_CLIENTS);
+				level.setBlock(pos.set(minX + x, y, minZ + z), Blocks.SEA_LANTERN.defaultBlockState(), Block.UPDATE_CLIENTS);
 			}
 		}
 
@@ -165,35 +169,39 @@ public final class PlatformBuilder {
 	}
 
 	/**
-	 * 增量换层：地板/天花板不动；新层的墙全部按本层材质重建（不同层材质必不同，
-	 * 因此凡是新层的墙格都要重刷，避免旧层材质残留），旧层独有的墙格清为空气。
+	 * 增量换层：新层的墙全部按本层材质重建（不同层材质必不同，因此凡是新层的墙格都要重刷，
+	 * 避免旧层材质残留），旧层独有的墙格清为空气。
+	 *
+	 * <p>地板恒为整片海晶灯、永不改变，所以这里完全不碰地板——预览期与确立期开销一致，
+	 * 不需要再区分「要不要同步地板」。</p>
 	 */
 	public static void swapLayer(ServerLevel level, MazeSession session, MazeLayer oldLayer, MazeLayer newLayer) {
 		int minX = session.minX, minZ = session.minZ, y = session.platformY;
 		int size = session.size;
 		BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
 		Block newWall = wallBlock(newLayer.layerIndex());
+		net.minecraft.world.level.block.state.BlockState newWallState = newWall.defaultBlockState();
+		long t0 = System.nanoTime();
 
-		// 墙：新层的墙全部重建为本层材质；仅旧层有墙的位置清为空气；地板全刷本层墙材质
+		// 墙：新层的墙全部重建为本层材质；仅旧层有墙的位置清为空气
 		for (int x = 0; x < size; x++) {
 			for (int z = 0; z < size; z++) {
 				boolean ow = oldLayer.isWall(x, z), nw = newLayer.isWall(x, z);
 				if (nw) {
 					for (int dy = 1; dy <= WALL_HEIGHT; dy++) {
-						level.setBlock(pos.set(minX + x, y + dy, minZ + z), newWall.defaultBlockState(), Block.UPDATE_CLIENTS);
+						level.setBlock(pos.set(minX + x, y + dy, minZ + z), newWallState, Block.UPDATE_CLIENTS);
 					}
 				} else if (ow) {
 					for (int dy = 1; dy <= WALL_HEIGHT; dy++) {
 						level.setBlock(pos.set(minX + x, y + dy, minZ + z), Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
 					}
 				}
-				level.setBlock(pos.set(minX + x, y, minZ + z), newWall.defaultBlockState(), Block.UPDATE_CLIENTS);
 			}
 		}
 
-		// 金块+宝箱差异（区域制）：旧层全撤、新层全放
+		// 金块+宝箱差异（区域制）：旧层全撤（复位成海晶灯地板）、新层全放
 		for (int[] g : session.goldCells(oldLayer.layerIndex())) {
-			level.setBlock(pos.set(minX + g[0], y, minZ + g[1]), newWall.defaultBlockState(), Block.UPDATE_CLIENTS);
+			level.setBlock(pos.set(minX + g[0], y, minZ + g[1]), Blocks.SEA_LANTERN.defaultBlockState(), Block.UPDATE_CLIENTS);
 			int[] oc = MazeExit.chestCell(oldLayer, g);
 			level.setBlock(pos.set(minX + oc[0], y + 1, minZ + oc[1]), Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
 		}
@@ -201,6 +209,13 @@ public final class PlatformBuilder {
 			level.setBlock(pos.set(minX + g[0], y, minZ + g[1]), Blocks.GOLD_BLOCK.defaultBlockState(), Block.UPDATE_CLIENTS);
 			int[] nc = MazeExit.chestCell(newLayer, g);
 			placeChest(level, pos, minX + nc[0], y + 1, minZ + nc[1]);
+		}
+
+		// 性能观测：换层是热路径，大尺寸下单次开销值得盯住
+		long ms = (System.nanoTime() - t0) / 1_000_000L;
+		if (ms >= 8) {
+			Maze4DMod.LOGGER.info("[maze4d] swapLayer {}→{} 用时 {}ms", 
+					oldLayer.layerIndex() + 1, newLayer.layerIndex() + 1, ms);
 		}
 	}
 

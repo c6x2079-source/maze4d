@@ -15,12 +15,6 @@
 	"license": "CC0-1.0",
 	"icon": "assets/maze4d/icon.png",
 	"environment": "*",
-	"mixins": [
-		{
-			"config": "maze4d.client.mixins.json",
-			"environment": "client"
-		}
-	],
 	"entrypoints": {
 		"main": [
 			"com.h4.maze4d.Maze4DMod"
@@ -31,8 +25,8 @@
 	},
 	"depends": {
 		"fabricloader": ">=0.20.1",
-		"minecraft": "~1.21.11",
-		"java": ">=21",
+		"minecraft": "${minecraft_dep}",
+		"java": ">=25",
 		"fabric-api": "*"
 	}
 }

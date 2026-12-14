@@ -1,5 +1,5 @@
 plugins {
-	id 'net.fabricmc.fabric-loom-remap' version "${loom_version}"
+	id 'net.fabricmc.fabric-loom' version "${loom_version}"
 	id 'maven-publish'
 }
 
@@ -25,31 +25,63 @@ loom {
 	}
 }
 
+// 版本差异兼容层：src/compat/<set>/java 下提供同名类，构建时用 -Pcompat_set= 选择。
+//   modern = 26.4+  （Args 用 net.minecraft.commands.arguments.IntegerArgument/StringArgument）
+//   legacy = <=26.3 （Args 用 Brigadier 的 IntegerArgumentType/StringArgumentType）
+def compatSet = (project.findProperty("compat_set") ?: "modern").toString()
+sourceSets.main.java.srcDir "src/compat/$compatSet/java"
+// 客户端专属的兼容类（Gui / CompatScreen / ClientGlue）必须挂在 client 源集：
+// splitEnvironmentSourceSets 下 main 只有 common classpath，看不到 GuiGraphicsExtractor 等。
+sourceSets.client.java.srcDir "src/compat/$compatSet/client/java"
+
+// 更细的版本标志位：同一「形态」内的单点差异，每个标志位只覆盖一个兼容类，
+// 避免为此复制整套客户端兼容类。可堆叠，用逗号分隔，例如：
+//   -Pcompat_flags=noprediction,keysym,copperfields
+// 每个标志位目录可同时提供主源集（java/）与客户端源集（client/java/）的实现。
+def compatFlags = (project.findProperty("compat_flags") ?: "").toString()
+compatFlags.split(",").each { raw ->
+	def name = raw.trim()
+	if (name) {
+		sourceSets.main.java.srcDir "src/compat/flags/$name/java"
+		sourceSets.client.java.srcDir "src/compat/flags/$name/client/java"
+	}
+}
+
 dependencies {
 	// To change the versions see the gradle.properties file
 	minecraft "com.mojang:minecraft:${project.minecraft_version}"
-	mappings loom.officialMojangMappings()
-	modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
+	// 26.x 起 Minecraft 不再混淆，无需 mappings（官方移植文档要求移除）
+	implementation "net.fabricmc:fabric-loader:${project.loader_version}"
 
 	// Fabric API. This is technically optional, but you probably want it anyway.
-	modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+	implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
 
 	// 性能测试备用：Sodium 本地 jar（默认不挂载，避免开发环境与分发包不一致；
 	// 需要做性能对比时把下一行取消注释即可，jar 已放在 libs/）
-	// modImplementation files("libs/sodium-fabric-0.8.15+mc1.21.11.jar")
+	// implementation files("libs/sodium-fabric-0.8.15+mc1.21.11.jar")
 }
 
 processResources {
 	def version = project.version
+	def minecraftDep = project.minecraft_dep
+	def recipeKey = project.recipe_key
 	inputs.property "version", version
+	inputs.property "minecraft_dep", minecraftDep
+	inputs.property "recipe_key", recipeKey
 
 	filesMatching("fabric.mod.json") {
-		expand "version": version
+		expand "version": version, "minecraft_dep": minecraftDep
+	}
+	// recipe_unlocked 触发器的条件字段名各版本不同：
+	//   26.3+ → "recipes"（复数）   26.2- → "recipe"（单数）
+	// 写错不会崩，只会静默解析失败（配方书里不显示解锁），所以必须按版本注入。
+	filesMatching("data/maze4d/advancement/**/*.json") {
+		expand "recipe_key": recipeKey
 	}
 }
 
 tasks.withType(JavaCompile).configureEach {
-	it.options.release = 21
+	it.options.release = 25
 }
 
 java {
@@ -58,8 +90,8 @@ java {
 	// If you remove this line, sources will not be generated.
 	withSourcesJar()
 
-	sourceCompatibility = JavaVersion.VERSION_21
-	targetCompatibility = JavaVersion.VERSION_21
+	sourceCompatibility = JavaVersion.VERSION_25
+	targetCompatibility = JavaVersion.VERSION_25
 }
 
 jar {

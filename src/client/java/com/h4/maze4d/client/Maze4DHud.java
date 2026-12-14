@@ -8,7 +8,7 @@ import com.h4.maze4d.gen.ConnectionGraph;
 import com.h4.maze4d.gen.MazeLayer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 
@@ -37,7 +37,7 @@ public final class Maze4DHud {
 
 	private Maze4DHud() {}
 
-	public static void render(GuiGraphics gui) {
+	public static void render(GuiGraphicsExtractor gui) {
 		Minecraft mc = Minecraft.getInstance();
 		if (mc.player == null || mc.level == null) return;
 		MinecraftServer server = mc.getSingleplayerServer();
@@ -105,21 +105,47 @@ public final class Maze4DHud {
 		int viewLayer = st.layer(); // 当前预览（眼中所见）的层
 		MazeLayer layer = session.layer(viewLayer);
 
-		int cx = gui.guiWidth() - RADAR_R - 26;
-		int cy = Math.max(RADAR_R + 30, gui.guiHeight() / 2 - 80);
+		// 地图尺寸随迷宫放大：64px 装不下 112 格（每格不足 1 像素），任何降采样都会让形状失真。
+		// 这里保证至少 1 像素/格，面板与色环半径跟着一起放大，避免重叠。
+		int n = session.size;
+		int draw = Math.max(64, Math.min(112, n));
+		int radarR = Math.max(RADAR_R, draw / 2 + 12);
+		int dotR = radarR - 8;
+
+		int cx = gui.guiWidth() - radarR - 26;
+		int cy = Math.max(radarR + 30, gui.guiHeight() / 2 - 80);
 
 		// 背景
-		gui.fill(cx - RADAR_R - 6, cy - RADAR_R - 6, cx + RADAR_R + 6, cy + RADAR_R + 20, 0x60000000);
+		gui.fill(cx - radarR - 6, cy - radarR - 6, cx + radarR + 6, cy + radarR + 20, 0x60000000);
 
-		// ---- 罗盘内部：目标层迷宫小地图（纹理缓存：换层才重绘，每帧只 blit 一张图） ----
-		int n = session.size;
-		int draw = 64;
+		// ---- 罗盘内部：目标层迷宫小地图 ----
 		int ox = cx - draw / 2, oy = cy - draw / 2;
 		int wallColor = (ALPHA << 24) | (PlatformBuilder.wallColor(viewLayer) & 0xFFFFFF);
-		net.minecraft.resources.Identifier mapId = ensureRadarId(layer, viewLayer, n, wallColor);
-		gui.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, mapId,
-				ox, oy, 0f, 0f, draw, draw, n, n);
+		// 26.1 起 DynamicTexture / TextureManager#register 被移除（纹理改为 GpuTextureView 体系），
+		// 小地图不再走「离屏纹理 + blit」，改为直接 fill。
+		//
+		// 绘制规则（两次踩坑后确定）：
+		//  1) 必须按**真实迷宫格**画，不能做「一格采样一个像素」或「区间 OR」——
+		//     前者丢格变虚线，后者把墙膨胀、走廊挤没，都和真实迷宫对不上；
+		//  2) 但也不能一格一个 quad（O(size²)，越大越卡），所以把同一行连续的墙合并成一段。
+		// 结果：几何完全忠实，每帧 quad 只有几十到几百。
 		double cell = (double) draw / n;
+		for (int mz = 0; mz < n; mz++) {
+			int gz1 = oy + (int) (mz * cell);
+			int gz2 = Math.max(gz1 + 1, oy + (int) Math.ceil((mz + 1) * cell));
+			int runStart = -1;
+			for (int mx = 0; mx <= n; mx++) {
+				boolean wall = mx < n && layer.isWall(mx, mz);
+				if (wall) {
+					if (runStart < 0) runStart = mx;
+				} else if (runStart >= 0) {
+					int gx1 = ox + (int) (runStart * cell);
+					int gx2 = Math.max(gx1 + 1, ox + (int) Math.ceil(mx * cell));
+					gui.fill(gx1, gz1, gx2, gz2, wallColor);
+					runStart = -1;
+				}
+			}
+		}
 		// 出口红点（仅出口层的通关金块位置）
 		if (viewLayer == session.exitLayer) {
 			int[] ex = session.exitGold();
@@ -149,7 +175,7 @@ public final class Maze4DHud {
 		for (int k = 0; k < 12; k++) {
 			ConnectionGraph.Target t = session.graph().target(st.originLayer(), st.originAnchor(), k);
 			int color = (ALPHA << 24) | (PlatformBuilder.wallColor(t.layer()) & 0xFFFFFF);
-			double[] p = polar(cx, cy, DOT_R, k * 30 + 15);
+			double[] p = polar(cx, cy, dotR, k * 30 + 15);
 			int size = (k == wedge) ? 5 : 3;
 			if (k == wedge) {
 				gui.fill((int) p[0] - size - 1, (int) p[1] - size - 1, (int) p[0] + size + 2, (int) p[1] + size + 2, 0xFFFFFFFF);
@@ -162,15 +188,15 @@ public final class Maze4DHud {
 			float angle = b * 30; // 分割线在 30° 整数倍
 			boolean isCardinalLine = (b % 3) == 0;
 			int c = isCardinalLine ? 0x90FFFFFF : 0x50AAAAAA;
-			double from = isCardinalLine ? RADAR_R - 20 : RADAR_R - 12;
-			for (double r = from; r <= RADAR_R - 2; r += 4) {
+			double from = isCardinalLine ? radarR - 20 : radarR - 12;
+			for (double r = from; r <= radarR - 2; r += 4) {
 				double[] p = polarAngleFromYaw(cx, cy, r, angle);
 				gui.fill((int) p[0], (int) p[1], (int) p[0] + (isCardinalLine ? 2 : 1), (int) p[1] + (isCardinalLine ? 2 : 1), c);
 			}
 		}
 
 		// ---- 朝向指针（虚线，指向当前偏航） ----
-		for (double r = 12; r <= RADAR_R - 6; r += 5) {
+		for (double r = 12; r <= radarR - 6; r += 5) {
 			double[] p = polarAngleFromYaw(cx, cy, r, yaw);
 			gui.fill((int) p[0], (int) p[1], (int) p[0] + 2, (int) p[1] + 2, 0xFFFFFFFF);
 		}
@@ -190,56 +216,22 @@ public final class Maze4DHud {
 					st.latchLayer() + 1, st.latchAnchor() + 1);
 			labelColor = 0xFFDDDDDD;
 		}
-		gui.drawString(font, label, cx - font.width(label) / 2, cy + RADAR_R + 8, labelColor);
+		// 居中显示，但收拢到屏幕内：罗盘贴着屏幕右侧，长文本居中后会顶出右边缘被切掉
+		int labelW = font.width(label);
+		gui.text(font, label, clampX(cx - labelW / 2, labelW, gui.guiWidth()), cy + radarR + 8, labelColor);
 		String cur = "预览：第 %d 层 · %s ｜ 确立：第 %d 层%s".formatted(
 				st.layer() + 1, PlatformBuilder.wallName(st.layer()), st.originLayer() + 1,
 				session.mode == MazeSession.Mode.HARD ? " ｜§c作弊协助§7" : "");
-		gui.drawString(font, cur, cx - font.width(cur) / 2, cy - RADAR_R - 4, 0xFFAAAAAA);
+		int curW = font.width(cur);
+		gui.text(font, cur, clampX(cx - curW / 2, curW, gui.guiWidth()), cy - radarR - 4, 0xFFAAAAAA);
 	}
 
-	// ---- 小地图纹理缓存 ----
-	private static net.minecraft.client.renderer.texture.DynamicTexture radarTex;
-	private static net.minecraft.resources.Identifier radarId;
-	private static int radarN = -1;
-	private static int radarLayer = -1;
-	private static int radarWall = 0;
-
-	/** 取小地图纹理 id：尺寸/层/墙色变化时才重绘（1px = 1 格，最近邻放大） */
-	private static net.minecraft.resources.Identifier ensureRadarId(
-			MazeLayer layer, int layerIndex, int n, int wallColor) {
-		net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
-		if (radarTex == null || radarN != n) {
-			if (radarTex != null) {
-				radarTex.close();
-			}
-			radarTex = new net.minecraft.client.renderer.texture.DynamicTexture("maze4d_radar", n, n, false);
-			radarId = net.minecraft.resources.Identifier.fromNamespaceAndPath("maze4d", "radar");
-			mc.getTextureManager().register(radarId, radarTex);
-			radarLayer = -1;
-			radarN = n;
-		}
-		if (radarLayer != layerIndex || radarWall != wallColor) {
-			com.mojang.blaze3d.platform.NativeImage img = radarTex.getPixels();
-			int abgr = toAbgr(wallColor);
-			for (int x = 0; x < n; x++) {
-				for (int z = 0; z < n; z++) {
-					img.setPixelABGR(x, z, layer.isWall(x, z) ? abgr : 0);
-				}
-			}
-			radarTex.upload();
-			radarLayer = layerIndex;
-			radarWall = wallColor;
-		}
-		return radarId;
-	}
-
-	/** ARGB → ABGR（NativeImage.setPixelABGR 的通道序） */
-	private static int toAbgr(int argb) {
-		int a = (argb >>> 24) & 0xFF;
-		int r = (argb >>> 16) & 0xFF;
-		int g = (argb >>> 8) & 0xFF;
-		int b = argb & 0xFF;
-		return (a << 24) | (b << 16) | (g << 8) | r;
+	/** 把居中的文本 x 收拢到屏幕内（左右各留 4px），避免贴边被裁切 */
+	private static int clampX(int x, int width, int guiWidth) {
+		int max = guiWidth - width - 4;
+		if (x > max) x = max;
+		if (x < 4) x = 4;
+		return x;
 	}
 
 	/** 楔形中心角（0=南/+Z 的 MC 偏航系）→ 屏幕坐标（北上） */

@@ -1,21 +1,20 @@
 package com.h4.maze4d.client;
 
 import com.h4.maze4d.core.MazeSession;
+import com.h4.maze4d.Maze4DMod;
 import com.h4.maze4d.core.PlatformBuilder;
 import com.h4.maze4d.core.SelectionManager;
+import com.h4.maze4d.compat.ClientGlue;
 import com.h4.maze4d.gen.Anchor;
 import com.h4.maze4d.gen.ConnectionGraph;
 import com.h4.maze4d.gen.MazeLayer;
-import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderContext;
-import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.gizmos.DrawableGizmoPrimitives;
-import net.minecraft.client.renderer.state.CameraRenderState;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.gizmos.TextGizmo;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.phys.Vec3;
-import org.joml.Matrix4f;
 
 import java.util.List;
 
@@ -37,13 +36,18 @@ public final class MazeGhostRenderer {
 	private static long hcLastMs = -1;
 	private static boolean hcArmedLast = false;
 	private static long hcFadeStartMs = -1;
+	/** 超立方体渲染耗时统计（每 600 个绘制帧打一条，便于跨版本横向对比） */
+	private static long hcNanos;
+	private static int hcFrames;
+	private static int hcAnchors;
 
 	private MazeGhostRenderer() {}
 
-	public static void render(WorldRenderContext ctx) {
+	public static void render(ClientGlue.SubmitCtx ctx) {
 		Minecraft mc = Minecraft.getInstance();
 		if (mc.player == null || mc.level == null) return;
-		if (mc.options.hideGui) return;
+		// F1「隐藏界面」状态位置各版本不同（Options.hideGui / gui.hud.isHidden），经 ClientGlue 归一
+		if (ClientGlue.hudHidden()) return;
 		MinecraftServer server = mc.getSingleplayerServer();
 		if (server == null) return;
 		ServerLevel sLevel = server.getLevel(mc.player.level().dimension());
@@ -55,7 +59,8 @@ public final class MazeGhostRenderer {
 		boolean armed = st != null && st.player().equals(mc.player.getUUID());
 		boolean assist = (session.mode == MazeSession.Mode.EASY) || session.assistOn;
 
-		DrawableGizmoPrimitives g = new DrawableGizmoPrimitives();
+		// 图元容器由各版本的上下文提供（26.1 与 26.2+ 的提交方式不同）
+		DrawableGizmoPrimitives g = ctx.gizmos();
 
 		// 界锚超立方体过渡：按 R = 迅速放大→消失→四维视角接管；取消 = 反向缩回淡入
 		long nowMs0 = System.currentTimeMillis();
@@ -81,7 +86,9 @@ public final class MazeGhostRenderer {
 			hcAlpha = Math.min(1.0, q / 1.0); // 500ms 线性淡入
 		}
 		if (hcDraw && hcAlpha > 0.02) {
+			long hc0 = System.nanoTime();
 			addHypercubes(g, session, mc.player, hcAlpha, hcScaleMul);
+			hcTick(System.nanoTime() - hc0);
 		}
 
 		if (assist) {
@@ -109,19 +116,8 @@ public final class MazeGhostRenderer {
 					TextGizmo.Style.forColorAndCentered(0xFFFFFFFF).withScale(1.3f));
 		}
 
-		// 直写渲染缓冲
-		CameraRenderState crs = ctx.worldState().cameraRenderState;
-		if (crs == null) {
-			crs = new CameraRenderState();
-			Camera cam = mc.gameRenderer.getMainCamera();
-			crs.pos = cam.position();
-			crs.blockPos = cam.blockPosition();
-			crs.entityPos = cam.position();
-			crs.orientation = cam.rotation();
-			crs.initialized = true;
-		}
-		Matrix4f projection = mc.gameRenderer.getProjectionMatrix(mc.getDeltaTracker().getGameTimeDeltaPartialTick(false));
-		g.render(ctx.matrices(), ctx.consumers(), crs, projection);
+		// 提交（各版本 API 不同，细节封装在 ClientGlue.SubmitCtx#submit）
+		ctx.submit();
 	}
 
 	/**
@@ -196,6 +192,12 @@ public final class MazeGhostRenderer {
 			double az = session.minZ + a.z() + 1.0;
 			double dist = Math.hypot(player.getX() - ax, player.getZ() - az);
 			if (dist > 28) continue;
+			// 距离分级 LOD：近处保留电弧分段与双层光晕，远处退化为单段单层。
+			// 每个锚点满配是 32 边 × 4 段 × 2 层 × 4 面 = 1024 quad，28 格内最多十几个锚点，
+			// 每帧上万 quad 是持续掉帧的主因，这里按可见度砍量。
+			int segs = dist <= 9.0 ? 4 : (dist <= 18.0 ? 2 : 1);
+			boolean halo = dist <= 18.0;
+			hcAnchors++;
 			// 尺寸恒定（最初测试认可的大小）× 过渡缩放；边粗另算
 			double scale = 0.85 * scaleMul;
 			// 高度恒定：界锚上方 2.3 格（第一帧的高度）
@@ -234,7 +236,7 @@ public final class MazeGhostRenderer {
 			float ptCore = (float) (4.5 * thMul);
 			for (int i = 0; i < 16; i++) {
 				Vec3 vp = new Vec3(ax + p[i][0] * scale, cy + p[i][1] * scale, az + p[i][2] * scale);
-				g.addPoint(vp, 0x66E8FFFF, ptHalo);
+				if (halo) g.addPoint(vp, 0x66E8FFFF, ptHalo);
 				g.addPoint(vp, 0xFFFFFFFF, ptCore);
 			}
 			for (int i = 0; i < 16; i++) {
@@ -259,11 +261,11 @@ public final class MazeGhostRenderer {
 					Vec3 upU = sideU.cross(dirW).normalize();
 					// 电弧折线点：端点锚定，中段沿本边截面轴微抖
 					double seed = i * 31 + b * 7;
-					Vec3[] pts = new Vec3[5];
+					Vec3[] pts = new Vec3[segs + 1];
 					pts[0] = v1;
-					pts[4] = v2;
-					for (int s2 = 1; s2 < 4; s2++) {
-						double f = s2 / 4.0;
+					pts[segs] = v2;
+					for (int s2 = 1; s2 < segs; s2++) {
+						double f = s2 / (double) segs;
 						double amp = 0.035 * scale * Math.sin(Math.PI * f);
 						double t1 = nowSec * 13 + seed + s2 * 2.1;
 						double t2 = nowSec * 17 + seed * 1.3 + s2 * 1.7;
@@ -271,14 +273,29 @@ public final class MazeGhostRenderer {
 						Vec3 off = sideU.scale(Math.sin(t1) * amp).add(upU.scale(Math.cos(t2) * amp));
 						pts[s2] = base.add(off);
 					}
-					for (int s2 = 0; s2 < 4; s2++) {
-						addTubeF(g, pts[s2], pts[s2 + 1], (color & 0x00FFFFFF) | (haloA << 24),
-								0.050 * thMul, sideU, upU);
+					for (int s2 = 0; s2 < segs; s2++) {
+						if (halo) {
+							addTubeF(g, pts[s2], pts[s2 + 1], (color & 0x00FFFFFF) | (haloA << 24),
+									0.050 * thMul, sideU, upU);
+						}
 						addTubeF(g, pts[s2], pts[s2 + 1], (color & 0x00FFFFFF) | (coreA << 24),
 								0.025 * thMul, sideU, upU);
 					}
 				}
 			}
+		}
+	}
+
+	/** 累计超立方体每帧耗时，每 600 帧汇报一次（跨版本对比性能用） */
+	private static void hcTick(long ns) {
+		hcNanos += ns;
+		hcFrames++;
+		if (hcFrames >= 600) {
+			Maze4DMod.LOGGER.info("[maze4d] 超立方体渲染：{} 帧均 {} μs/帧，均 {} 个锚点",
+					hcFrames, hcNanos / hcFrames / 1000L, hcAnchors / hcFrames);
+			hcNanos = 0;
+			hcFrames = 0;
+			hcAnchors = 0;
 		}
 	}
 

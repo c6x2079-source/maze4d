@@ -2,12 +2,14 @@ package com.h4.maze4d.client;
 
 import com.h4.maze4d.core.MazeSession;
 import com.h4.maze4d.core.PlatformBuilder;
+import com.h4.maze4d.compat.CompatScreen;
+import com.h4.maze4d.compat.Gui;
 import com.h4.maze4d.gen.Anchor;
 import com.h4.maze4d.gen.MazeLayer;
+import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -25,7 +27,7 @@ import java.util.List;
  * 页序：0 概览（操作提示仅在此页）| 1..12 各层 | 13 连线色例。滚轮 / ←→ 翻页。
  * 按钮走 C2S 动作包。单人限定。
  */
-public class MazeBookScreen extends Screen {
+public class MazeBookScreen extends CompatScreen {
 	/** 记忆页码：关书再开停在上次的页（会话内） */
 	private static int lastPage = 0;
 	/** 生成尺寸选择（先选尺寸再选难度） */
@@ -48,7 +50,8 @@ public class MazeBookScreen extends Screen {
 	}
 
 	public static void open() {
-		Minecraft.getInstance().setScreen(new MazeBookScreen());
+		// 26.1 起 Minecraft#setScreen 更名为 setScreenAndShow
+		Minecraft.getInstance().setScreenAndShow(new MazeBookScreen());
 	}
 
 	@Override
@@ -122,23 +125,23 @@ public class MazeBookScreen extends Screen {
 
 	@Override
 	public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
-		if (event.key() == org.lwjgl.glfw.GLFW.GLFW_KEY_LEFT) { page(-1); return true; }
-		if (event.key() == org.lwjgl.glfw.GLFW.GLFW_KEY_RIGHT) { page(1); return true; }
+		// 不再直接依赖 LWJGL：改用 MC 自己的键码常量
+		if (event.key() == InputConstants.KEY_LEFT) { page(-1); return true; }
+		if (event.key() == InputConstants.KEY_RIGHT) { page(1); return true; }
 		return super.keyPressed(event);
 	}
 
 	@Override
-	public void render(GuiGraphics gui, int mx, int my, float delta) {
-		super.render(gui, mx, my, delta);
+	protected void drawScreen(GuiGraphicsExtractor gui) {
 		// 原版单页书皮（原尺寸）
-		gui.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED,
+		Gui.blitTexture(gui,
 				net.minecraft.client.gui.screens.inventory.BookViewScreen.BOOK_LOCATION,
 				px, py, PU, PV, PW, PH, 256, 256);
 
 		MazeSession session = peekSession(Minecraft.getInstance());
 		boolean hard = session != null && session.mode == MazeSession.Mode.HARD;
 
-		gui.drawString(font, "%d / %d".formatted(mapPage + 1, PAGE_MAX + 1), px + PW - 40, py + 8, 0xFF554433);
+		gui.text(font, "%d / %d".formatted(mapPage + 1, PAGE_MAX + 1), px + PW - 40, py + 8, 0xFF554433);
 
 		if (session == null) {
 			wrap(gui, "尚未生成迷宫。", cx0, cy0, 0xFF333333);
@@ -160,19 +163,19 @@ public class MazeBookScreen extends Screen {
 	}
 
 	/** 自动换行绘制，返回结束 y */
-	private int wrap(GuiGraphics gui, String text, int x, int y, int color) {
+	private int wrap(GuiGraphicsExtractor gui, String text, int x, int y, int color) {
 		StringBuilder cur = new StringBuilder();
 		for (int i = 0; i < text.length(); i++) {
 			cur.append(text.charAt(i));
 			if (font.width(cur.toString()) > maxW) {
-				gui.drawString(font, cur.substring(0, cur.length() - 1), x, y, color);
+				gui.text(font, cur.substring(0, cur.length() - 1), x, y, color);
 				cur.setLength(0);
 				cur.append(text.charAt(i));
 				y += 10;
 			}
 		}
 		if (cur.length() > 0) {
-			gui.drawString(font, cur.toString(), x, y, color);
+			gui.text(font, cur.toString(), x, y, color);
 			y += 10;
 		}
 		return y;
@@ -188,7 +191,7 @@ public class MazeBookScreen extends Screen {
 			"困难模式没有地图记录与辅助界面。"
 	);
 
-	private void drawOverview(GuiGraphics gui, MazeSession s) {
+	private void drawOverview(GuiGraphicsExtractor gui, MazeSession s) {
 		// 第一页：玩家自写优先，否则默认引导
 		List<String> lines = page0Lines.isEmpty() ? DEFAULT_PAGE0 : page0Lines;
 		int y = cy0;
@@ -220,15 +223,15 @@ public class MazeBookScreen extends Screen {
 		return List.of();
 	}
 
-	private void drawLayerMap(GuiGraphics gui, MazeSession s, int layer) {
+	private void drawLayerMap(GuiGraphicsExtractor gui, MazeSession s, int layer) {
 		int y = wrap(gui, "第 %d 层 · %s%s".formatted(layer + 1, PlatformBuilder.wallName(layer),
 				s.completedLayers.contains(layer) ? " §6✓" : ""), cx0, cy0, 0xFF443322);
 		int mapX = cx0, mapY = y + 4, mapPx = Math.min(maxW, 120);
 		MazeLayer mz = s.layer(layer);
 		if (!s.anySeen(layer)) {
 			gui.fill(mapX, mapY, mapX + mapPx, mapY + mapPx, 0xFF3A3A3A);
-			gui.renderOutline(mapX, mapY, mapPx, mapPx, 0xFF777777);
-			gui.drawString(font, "？", mapX + mapPx / 2 - 3, mapY + mapPx / 2 - 4, 0xFFCCCCCC);
+			gui.outline(mapX, mapY, mapPx, mapPx, 0xFF777777);
+			gui.text(font, "？", mapX + mapPx / 2 - 3, mapY + mapPx / 2 - 4, 0xFFCCCCCC);
 			wrap(gui, "未踏足：只有剪影。", cx0, mapY + mapPx + 6, 0xFF777777);
 			return;
 		}
@@ -272,22 +275,22 @@ public class MazeBookScreen extends Screen {
 		}
 		// 图例芯片 + 指北针 + 比例尺
 		int ly0 = mapY + mapPx + 4;
-		gui.drawString(font, "▲N", mapX + mapPx - 12, mapY - 9, 0xFF555555);
+		gui.text(font, "▲N", mapX + mapPx - 12, mapY - 9, 0xFF555555);
 		chip(gui, mapX, ly0, wallColor, "墙");
 		chip(gui, mapX + 26, ly0, 0xFF77BB77, "近迹");
 		chip(gui, mapX + 58, ly0, 0xFF333333, "锚");
 		chip(gui, mapX + 78, ly0, 0xFFFFCC00, "金");
 		gui.fill(mapX, ly0 + 9, mapX + (int) (4 * cell), ly0 + 11, 0xFF555555);
-		gui.drawString(font, "4格", mapX + (int) (4 * cell) + 2, ly0 + 8, 0xFF777777);
+		gui.text(font, "4格", mapX + (int) (4 * cell) + 2, ly0 + 8, 0xFF777777);
 		if (s.completedLayers.contains(layer)) {
-			gui.renderOutline(mapX + mapPx - 16, mapY + 2, 14, 14, 0xFFAA7722);
-			gui.drawString(font, "完", mapX + mapPx - 13, mapY + 5, 0xFFAA7722);
+			gui.outline(mapX + mapPx - 16, mapY + 2, 14, 14, 0xFFAA7722);
+			gui.text(font, "完", mapX + mapPx - 13, mapY + 5, 0xFFAA7722);
 		}
 	}
 
-	private void chip(GuiGraphics gui, int x, int y, int color, String label) {
+	private void chip(GuiGraphicsExtractor gui, int x, int y, int color, String label) {
 		gui.fill(x, y, x + 5, y + 5, color);
-		gui.drawString(font, label, x + 7, y - 1, 0xFF555555);
+		gui.text(font, label, x + 7, y - 1, 0xFF555555);
 	}
 
 	private MazeSession peekSession(Minecraft mc) {

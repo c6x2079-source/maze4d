@@ -68,13 +68,13 @@ public final class MazeExit {
 					session.lastTreasureMsgMs = System.currentTimeMillis();
 					int region = session.layer(session.currentLayer).regionOfBlock(lx, lz);
 					if (session.isPathNode(session.currentLayer, region)) {
-						player.displayClientMessage(Component.literal(
+						player.sendOverlayMessage(Component.literal(
 								"🧭 进度站达成！下一目标已更新（罗盘实装后生效）"
-						).withStyle(ChatFormatting.AQUA), true);
+						).withStyle(ChatFormatting.AQUA));
 					} else {
-						player.displayClientMessage(Component.literal(
+						player.sendOverlayMessage(Component.literal(
 								"宝藏缓存：箱子在旁；这里不是逃离出口"
-						).withStyle(ChatFormatting.GOLD), true);
+						).withStyle(ChatFormatting.GOLD));
 					}
 				}
 				continue;

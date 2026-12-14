@@ -32,7 +32,7 @@ public class Maze4DMod implements ModInitializer {
 
 		// 创造模式物品栏：独立「四维迷宫」标签（只放图鉴书）
 		net.minecraft.world.item.CreativeModeTab mazeTab =
-				net.fabricmc.fabric.api.itemgroup.v1.FabricItemGroup.builder()
+				net.fabricmc.fabric.api.creativetab.v1.FabricCreativeModeTab.builder()
 						.title(net.minecraft.network.chat.Component.literal("四维迷宫"))
 						.icon(() -> new net.minecraft.world.item.ItemStack(GuideBookItem.GUIDE_BOOK))
 						.displayItems((params, output) -> output.accept(GuideBookItem.GUIDE_BOOK))
@@ -61,7 +61,7 @@ public class Maze4DMod implements ModInitializer {
 		ServerTickEvents.END_SERVER_TICK.register(GameplayTick::tick);
 
 		// GUI/键位动作包接收（绕开不可靠的客户端命令通道）
-		net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry.playC2S()
+		net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry.serverboundPlay()
 				.register(com.h4.maze4d.core.Maze4DPayload.TYPE, com.h4.maze4d.core.Maze4DPayload.CODEC);
 		net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking.registerGlobalReceiver(
 				com.h4.maze4d.core.Maze4DPayload.TYPE,
@@ -78,7 +78,7 @@ public class Maze4DMod implements ModInitializer {
 					&& pos.getZ() >= session.minZ && pos.getZ() < session.minZ + session.size
 					&& pos.getY() >= session.platformY && pos.getY() <= session.platformY + PlatformBuilder.CEILING_HEIGHT;
 			if (!inside) return true;
-			player.displayClientMessage(Component.literal("迷宫结构不可破坏（创造模式除外）").withStyle(ChatFormatting.RED), true);
+			player.sendOverlayMessage(Component.literal("迷宫结构不可破坏（创造模式除外）").withStyle(ChatFormatting.RED));
 			return false;
 		});
 

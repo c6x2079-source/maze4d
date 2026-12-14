@@ -1,7 +1,7 @@
 {
 	"key.maze4d.select": "四维视角（切换）",
 	"key.maze4d.hud": "辅助 UI 开关（困难模式=作弊标记）",
-	"key.categories.maze4d.selection": "四维切片迷宫",
+	"key.category.maze4d.selection": "四维切片迷宫",
 	"item.maze4d.guide_book": "四维迷宫图鉴",
 	"block.maze4d.warp_anchor": "界锚",
 	"item.maze4d.path_compass": "进度罗盘"

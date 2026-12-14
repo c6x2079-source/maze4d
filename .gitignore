@@ -41,3 +41,6 @@ replay_*.log
 
 # 第三方测试 jar（Sodium，不随仓库分发）
 libs/
+
+# 多版本构建产物（每版一个 jar，不入库）
+versions/

@@ -2,6 +2,7 @@ package com.h4.maze4d.core;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.datafix.DataFixTypes;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.level.saveddata.SavedDataType;
@@ -98,8 +99,21 @@ public class Maze4DState extends SavedData {
 			MazeSession.LINK_CODEC.listOf().optionalFieldOf("links", List.of()).forGetter(s -> s.links)
 	).apply(inst, Maze4DState::new));
 
+	/**
+	 * 落盘 id。26.1 起 {@link SavedDataType} 只接受 {@link Identifier}，文件名由
+	 * {@code dataFolder/<namespace>/<path>.dat} 决定（见 SavedDataStorage#getDataFile）。
+	 * 命名空间取 "." 时，{@code Identifier.resolveAgainst} 得到的路径是
+	 * {@code data/./maze4d.dat}，与 1.21.11 的 {@code data/maze4d.dat} 指向同一文件，
+	 * 因此旧世界存档无需迁移即可继续读取。
+	 *
+	 * <p>已用 26.4 真实 jar 实测：ns="." + path="maze4d" → 落盘 {@code data/./maze4d.dat}。
+	 * 命名空间不常规，是本项目有意为之的兼容技巧；切勿随手改成 {@code maze4d:state}
+	 * 一类正规 id，否则旧存档的迷宫会话会读不到（需配套迁移代码）。</p>
+	 */
+	private static final Identifier LEGACY_COMPAT_ID = Identifier.fromNamespaceAndPath(".", "maze4d");
+
 	public static final SavedDataType<Maze4DState> TYPE =
-			new SavedDataType<>("maze4d", Maze4DState::new, CODEC, DataFixTypes.LEVEL);
+			new SavedDataType<>(LEGACY_COMPAT_ID, Maze4DState::new, CODEC, DataFixTypes.LEVEL);
 
 	/** 从运行时会话同步字段 */
 	public void loadFrom(MazeSession s) {

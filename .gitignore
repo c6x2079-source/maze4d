@@ -44,3 +44,8 @@ libs/
 
 # 多版本构建产物（每版一个 jar，不入库）
 versions/
+
+# 本机专用（网易移植调研 / 环境脚手架），不随仓库分发
+.setup/
+netease/
+docs/netease-port-plan.md
